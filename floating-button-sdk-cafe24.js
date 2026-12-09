@@ -623,7 +623,7 @@ class FloatingButton {
             }
             if (e.data.formSubmittedState) {
                 const params = { p1: e.data.firstAnswer, p2: e.data.secondAnswer };
-                if (this.eventCallback.formSubmitted !== null) {
+                if (typeof this.eventCallback?.formSubmitted === "function") {
                     this.eventCallback?.formSubmitted(params);
                 }
             }
