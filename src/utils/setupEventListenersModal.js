@@ -116,12 +116,12 @@ export const setupEventListenersModal = (context, position) => {
         }
         if (e.data.formSubmittedState) {
             const params = { p1: e.data.firstAnswer, p2: e.data.secondAnswer };
-            if (context.eventCallback.formSubmitted !== null) {
+            if (typeof context.eventCallback?.formSubmitted === "function") {
                 context.eventCallback?.formSubmitted(params);
             }
         }
         if (e.data.preInputSubmittedState) {
-            if (context.eventCallback.preInputSubmitted !== null) {
+            if (typeof context.eventCallback?.preInputSubmitted === "function") {
                 if (e.data.step1) {
                     context.eventCallback?.preInputSubmitted({ step1: e.data.step1 });
                 } else if (e.data.step2) {
@@ -173,7 +173,7 @@ export const setupEventListenersModal = (context, position) => {
             context.enableChat(mode);
         }
         if (e.data.userSentMessageState) {
-            if (context.eventCallback.userSentMessage !== null) {
+            if (typeof context.eventCallback?.userSentMessage === "function") {
                 try { context.eventCallback?.userSentMessage(); } catch {}
             }
         }
