@@ -22,6 +22,7 @@ import {
     isAllowedDomainForIframe
 } from './utils/floatingSdkUtils';
 import { resolveChatDisplayLocation } from './utils/chatDisplayLocation.mjs';
+import { getImwebProductId } from './utils/imwebProductId.mjs';
 
 class FloatingButton {
     constructor(props) {
@@ -499,36 +500,11 @@ class FloatingButton {
         this.iframe.contentWindow.postMessage(payload, "*");
     }
 
-    /**
-     * 현재 URL 또는 주어진 URL에서 product_no 값을 추출하는 함수
-     * 
-     * @param {string} [urlString=window.location.href] - 분석할 URL 문자열
-     * @returns {string|null} - 추출된 product_no 값 또는 null (찾을 수 없을 경우)
-     */
     getProductNo(urlString = window.location.href) {
         try {
-            // URL 객체 생성
-            const url = new URL(urlString);
-            const path = url.pathname;
-
-            /**
-             * Imweb URL 패턴:
-             * - Product Detail: {shopdomain}/{list_id_OR_custom_string}/?idx={product_id}
-             * - Product List: {shopdomain}/{list_id_OR_custom_string}
-             */
-
-            // 1. 쿼리 파라미터에서 idx 추출 시도 (Product Detail Page)
-            const productIdFromQuery = url.searchParams.get('idx');
-            if (productIdFromQuery) {
-                this.displayLocation = 'PRODUCT_DETAIL';
-                return productIdFromQuery;
-            }
-
-            // 현재 imweb url parsing 으로 PLP를 구분할 수 없음
-            this.displayLocation = 'HOME';
-
-            // Product list page or home에서는 product_no 없음
-            return null;
+            const productId = getImwebProductId(new URL(urlString));
+            this.displayLocation = productId ? 'PRODUCT_DETAIL' : 'HOME';
+            return productId;
         } catch (error) {
             console.error('Invalid URL:', error);
             return null;
