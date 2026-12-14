@@ -24,6 +24,9 @@ import {
 import { resolveChatDisplayLocation } from './utils/chatDisplayLocation.mjs';
 import { getImwebProductId } from './utils/imwebProductId.mjs';
 
+// 구독 만료 시 boot 체인을 중단하기 위한 내부 시그널
+const SUBSCRIPTION_EXPIRED_SIGNAL = Symbol('GENTOO_SUBSCRIPTION_EXPIRED');
+
 class FloatingButton {
     constructor(props) {
         // 기본적으로 iframe 내에서 실행 방지, 다음은 허용된 도메인 목록
@@ -69,6 +72,7 @@ class FloatingButton {
         this.isSmallResolution = this.browserWidth < 601;
         this.isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
         this.isDestroyed = false;
+        this.isSubscriptionExpired = false;
         this.isInitialized = false;  // Add flag to track initialization
         this.floatingCount = 0;
         this.floatingClicked = false;
@@ -116,9 +120,15 @@ class FloatingButton {
                     this.partnerId = partnerId;
                 })
                 .then(() => {
-                    return postChatUserId(this.imwebUserId, '', this.partnerId, this.chatUserId);
+                    return postChatUserId(this.imwebUserId, '', this.partnerId, this.chatUserId, {
+                        onSubscriptionExpired: () => { this.isSubscriptionExpired = true; },
+                    });
                 })
                 .then(chatUserId => {
+                    // 구독 만료 스토어면 이후 요청(chatbot, bootConfig 등) 모두 중단
+                    if (this.isSubscriptionExpired) {
+                        throw SUBSCRIPTION_EXPIRED_SIGNAL;
+                    }
                     this.chatUserId = chatUserId;
                     this.gentooSessionData.cuid = chatUserId;
                     sessionStorage.setItem('gentoo', JSON.stringify(this.gentooSessionData));
@@ -148,6 +158,11 @@ class FloatingButton {
                     resolve();
                 })
                 .catch(error => {
+                    if (error === SUBSCRIPTION_EXPIRED_SIGNAL) {
+                        console.warn('GentooIO: subscription expired, skipping initialization.');
+                        resolve();
+                        return;
+                    }
                     console.error('Initialization error:', error);
                     reject(error);
                 });
@@ -182,6 +197,11 @@ class FloatingButton {
         try {
             // Wait for boot process to complete
             await this.bootPromise;
+
+            if (this.isSubscriptionExpired) {
+                window.__GentooInited = 'subscription_expired';
+                return;
+            }
 
             if (this.isInitialized) {
                 console.warn('FloatingButton is already initialized');
