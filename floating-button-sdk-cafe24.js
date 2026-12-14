@@ -3,6 +3,9 @@ const cafe24SdkIsDev = document.currentScript?.src
     ? new URL(document.currentScript.src).origin === 'https://dev-sdk.gentooai.com'
     : false;
 
+// 구독 만료 시 boot 체인을 중단하기 위한 내부 시그널
+const SUBSCRIPTION_EXPIRED_SIGNAL = Symbol('GENTOO_SUBSCRIPTION_EXPIRED');
+
 class FloatingButton {
     constructor(props) {
         // 기본적으로 iframe 내에서 실행 방지, 다음은 허용된 도메인 목록
@@ -50,6 +53,7 @@ class FloatingButton {
         this.hostSrc;
         this.domains;
         this.isDestroyed = false;
+        this.isSubscriptionExpired = false;
         this.isInitialized = false;  // Add flag to track initialization
         this.floatingCount = 0;
         this.floatingClicked = false;
@@ -187,6 +191,10 @@ class FloatingButton {
                         return this.postChatUserId(this.cafe24UserId);
                     })
                     .then(chatUserId => {
+                        // 구독 만료 스토어면 이후 요청(chatbot, bootConfig 등) 모두 중단
+                        if (this.isSubscriptionExpired) {
+                            throw SUBSCRIPTION_EXPIRED_SIGNAL;
+                        }
                         this.chatUserId = chatUserId;
                         this.gentooSessionData.cuid = chatUserId;
                         sessionStorage.setItem('gentoo', JSON.stringify(this.gentooSessionData));
@@ -212,6 +220,11 @@ class FloatingButton {
                         resolve();
                     })
                     .catch(error => {
+                        if (error === SUBSCRIPTION_EXPIRED_SIGNAL) {
+                            console.warn('GentooIO: subscription expired, skipping initialization.');
+                            resolve();
+                            return;
+                        }
                         console.error('Initialization error:', error);
                         reject(error);
                     });
@@ -249,6 +262,11 @@ class FloatingButton {
         try {
             // Wait for boot process to complete
             await this.bootPromise;
+
+            if (this.isSubscriptionExpired) {
+                window.__GentooInited = 'subscription_expired';
+                return;
+            }
 
             if (this.isInitialized) {
                 console.warn('FloatingButton is already initialized');
@@ -1001,6 +1019,10 @@ class FloatingButton {
             });
 
             const res = await response.json();
+            if (response.status === 403 && res?.code === 'SUBSCRIPTION_EXPIRED') {
+                this.isSubscriptionExpired = true;
+                return null;
+            }
             return res.chatUserId;
         } catch (error) {
             console.error(`Error while calling postChatUserId API: ${error}`)
