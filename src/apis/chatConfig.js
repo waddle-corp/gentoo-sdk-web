@@ -1,5 +1,5 @@
 // logger apis
-export async function postChatUserId(userToken, udid = "", partnerId, chatUserId) {
+export async function postChatUserId(userToken, udid = "", partnerId, chatUserId, { onSubscriptionExpired } = {}) {
     const convertedUserToken = (userToken && userToken !== 'null') ? String(userToken) : Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
     const params = {
         externalKey: String(partnerId),
@@ -19,6 +19,10 @@ export async function postChatUserId(userToken, udid = "", partnerId, chatUserId
         });
 
         const res = await response.json();
+        if (response.status === 403 && res?.code === 'SUBSCRIPTION_EXPIRED') {
+            if (typeof onSubscriptionExpired === 'function') onSubscriptionExpired(res);
+            return undefined;
+        }
         // console.log('postChatUserId res.chatUserId', res.chatUserId);
         return res.chatUserId;
     } catch (error) {
